@@ -351,3 +351,22 @@ test('new installations default to automatic delegation', t => {
   assert.equal(installed.delegation, 'automatic');
   assert.equal(readJSON(path.join(home, 'settings.json')).permissions.ask.includes('Agent'), false);
 });
+
+test('in-place upgrade can preserve retired global project guidance', t => {
+  const { base, home } = fixture(t);
+  const source = path.join(base, 'guidance source');
+  for (const name of assets(ROOT)) {
+    const target = path.join(source, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, name), target);
+  }
+  const rule = path.join(source, '.claude', 'rules', 'local.md');
+  fs.mkdirSync(path.dirname(rule), { recursive: true });
+  fs.writeFileSync(rule, 'Keep established domain conventions.');
+  install(source, home);
+  fs.unlinkSync(rule);
+  install(source, home, { preserveGuidance: true });
+  assert.equal(fs.readFileSync(path.join(home, 'rules', 'local.md'), 'utf8'), 'Keep established domain conventions.');
+  rollback(home);
+  assert.equal(fs.readFileSync(path.join(home, 'rules', 'local.md'), 'utf8'), 'Keep established domain conventions.');
+});

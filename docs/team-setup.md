@@ -26,6 +26,13 @@ node tools/harness.mjs validate
 
 ## 2. Migrate an older installation, if present
 
+For an in-place global upgrade that intentionally retains existing global project
+knowledge, use `node tools/harness.mjs install --preserve-guidance` instead of
+plugin migration. Removed rules and department guides remain as unmanaged local
+guidance; migrate them into application business packs separately. The installer
+preserves the currently selected model when `--model` is omitted. Do not combine
+this legacy global installation with the native plugin.
+
 Skip this section for a fresh setup. If you used `node tools/harness.mjs install`,
 close Claude sessions, then run from the harness folder:
 

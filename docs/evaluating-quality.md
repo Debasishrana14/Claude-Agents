@@ -5,6 +5,12 @@ and less reviewer cleanup. Skill counts, successful packaging tests, and a good
 demonstration do not establish that result. This protocol evaluates development
 behavior; the existing automated suite evaluates runtime and packaging behavior.
 
+An executable synthetic calibration is now available in
+[code-quality-benchmark.md](code-quality-benchmark.md). It prepares paired baseline
+and candidate trials and checks submissions against evaluator-owned acceptance
+tests. Its self-tests establish evaluator behavior, not model quality. Historical
+project trials and independent review remain required before an upgrade.
+
 ## Set up a fair comparison
 
 Use disposable application copies from the same starting revision, with identical

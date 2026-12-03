@@ -56,7 +56,7 @@ try {
   let result;
   if (command === 'validate') result = validate();
   else if (command === 'export') { validate(); result = exportRelease(ROOT, option('--output')); }
-  else if (command === 'install') { validate(); result = install(ROOT, home, { delegation: option('--delegation'), model: option('--model') }); }
+  else if (command === 'install') { validate(); result = install(ROOT, home, { delegation: option('--delegation'), model: option('--model'), preserveGuidance: args.includes('--preserve-guidance') }); }
   else if (command === 'rollback') result = rollback(home);
   else if (command === 'uninstall') result = uninstall(home);
   else if (command === 'doctor') { result = doctor(ROOT, home); if (result.some(x => x.level === 'fail')) process.exitCode = 1; }

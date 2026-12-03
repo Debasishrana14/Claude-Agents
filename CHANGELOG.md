@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add an isolated paired code-quality calibration with frozen release snapshots,
+  task prompts, evaluator-owned acceptance tests, and an evidence completeness
+  gate. No model-driven quality result is implied by evaluator self-tests.
+
 - Introduce canonical action-based workflow names with compatibility aliases;
   add planning and interrupted-task recovery, and consolidate change verification.
 - Separate file access, delegation approval, and completion policy handlers.

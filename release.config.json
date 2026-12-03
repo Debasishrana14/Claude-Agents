@@ -18,10 +18,12 @@
     "agents/impact-test-writer.md",
     "agents/research.md",
     "agents/reviewer.md",
+    "benchmarks/code-quality.mjs",
     "deploy/Dockerfile.worker",
     "deploy/execution.example.json",
     "deploy/managed-settings.example.json",
     "docs/business-packs.md",
+    "docs/code-quality-benchmark.md",
     "docs/evaluating-quality.md",
     "docs/operations.md",
     "docs/releasing.md",
@@ -37,6 +39,7 @@
     "lib/jobs.mjs",
     "lib/plugin.mjs",
     "lib/project.mjs",
+    "lib/quality.mjs",
     "lib/release.mjs",
     "lib/runtime.mjs",
     "lib/workflows.mjs",
@@ -69,9 +72,11 @@
     "tests/harness.test.mjs",
     "tests/operations.test.mjs",
     "tests/plugin-native.test.mjs",
+    "tests/quality.test.mjs",
     "tests/release.test.mjs",
     "tests/workflows.test.mjs",
     "tools/harness.mjs",
-    "tools/hook.mjs"
+    "tools/hook.mjs",
+    "tools/quality.mjs"
   ]
 }
