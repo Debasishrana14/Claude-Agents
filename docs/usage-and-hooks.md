@@ -96,7 +96,7 @@ optimization or explicit choices justify otherwise. Delegation is proportional.
 | `PreToolUse` | Checks supported direct file operations and the active delegation profile |
 | `PostToolUse` | Records bounded metadata and successful observed skill calls |
 | `PostToolUseFailure` | Records failure metadata without tool output |
-| `SubagentStart`, `SubagentStop` | Records worker lifecycle metadata |
+| `SubagentStart`, `SubagentStop` | Injects registered specialist skills at startup and records worker lifecycle metadata |
 | `PreCompact`, `SessionEnd` | Saves recovery references to session-bound unfinished tasks without altering check revisions |
 | `Stop` | Reminds once about unfinished contracted tasks, with loop protection |
 
@@ -198,3 +198,19 @@ For native removal, use `/plugin` and select the installation for the intended
 clone. Removal and disabling are separate from deleting private business documents
 or historical receipts. This beta does not claim universal compatibility or
 error-free output; see [release preparation](releasing.md).
+
+## Skill-aware orchestration
+
+The main session acts as orchestrator. Each prompt receives the registered
+specialist capabilities and relevant skills, using plugin-scoped identifiers
+where applicable. The coordinator interprets the entire conversation and
+chooses ready assignments based on expertise, dependencies, write ownership and
+independent review. `SubagentStart` injects the registered engineering skill
+content within the worker's assigned scope; additional installed skills may be
+invoked with `Skill`. Native permissions and the selected delegation profile
+continue to govern tool access.
+
+`status` reports `specialistsStarted` from observed lifecycle events. This is
+execution evidence, not a measure of delegation quality or missed opportunities.
+The model still makes semantic scheduling decisions; model-driven evaluation is
+needed to measure whether its choices improve outcomes.

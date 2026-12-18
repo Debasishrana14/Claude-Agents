@@ -192,3 +192,18 @@ test('the plugin hook launcher resolves CLAUDE_PLUGIN_ROOT through a shell with 
   assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /Engineering harness v[\d.]+ hook is active/);
   assert.equal(status(home, workspace).recentEvents[0].transport, 'plugin');
 });
+
+
+test('orchestration injects registered skill content into actual plugin specialists', t => {
+  const { workspace, home } = fixture(t);
+  const options = { plugin: true };
+  const prompt = handleHook(ROOT, home, input(workspace, 'UserPromptSubmit', { prompt: 'Investigate and implement the fix, then test and review it.' }), options);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:debugger:.*engineering:diagnose-issue/);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:developer:.*engineering:implement-feature/);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:reviewer:.*engineering:review-code/);
+  const launch = handleHook(ROOT, home, input(workspace, 'SubagentStart', { agent_type: 'engineering:developer' }), options);
+  assert.match(launch.hookSpecificOutput.additionalContext, /Coordinator-only steps/);
+  assert.match(launch.hookSpecificOutput.additionalContext, /Search existing definitions, consumers, and tests/);
+  assert.deepEqual(handleHook(ROOT, home, input(workspace, 'SubagentStart', { agent_type: 'developer' }), options), {});
+  assert.deepEqual(status(home, workspace).activation.specialistsStarted, ['developer']);
+});

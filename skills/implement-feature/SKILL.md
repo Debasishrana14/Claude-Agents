@@ -57,9 +57,7 @@ After initial investigation, decide whether independent work or fresh context
 justifies a worker; reconsider when new uncertainty or separable work emerges.
 Do not wait for the user to request agents. Stay direct for small understood
 fixes or tightly dependent edits. Delegate bounded independent questions or
-implementation with explicit interfaces and disjoint file ownership. Start at
-most two investigators for distinct evidence-backed hypotheses, not duplicate
-searches. For consequential changes, request fresh-context review using the
+implementation with explicit interfaces and disjoint file ownership. Launch as many distinct evidence-backed investigations as the task warrants and available capacity allows; avoid duplicate searches. For consequential changes, request fresh-context review using the
 raw diff, acceptance criteria and relevant consumers, without leading it with
 the author's diagnosis. Follow the active delegation and inherited-model policy.
 

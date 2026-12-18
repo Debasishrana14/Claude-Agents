@@ -55,8 +55,7 @@ their meaning; respect explicit project/user requirements and fixed contracts.
   Workers cannot delegate or expand scope. The optional `manual` and `read-only`
   profiles impose stricter launch approvals only when explicitly selected.
   Native tool permissions and managed policy still apply to each agent's actions.
-  Decide after initial investigation and revisit when uncertainty or separable
-  work emerges; the user need not request agents. Keep small, dependent work
+  Act as the orchestrator: identify required expertise and independent deliverables at triage, select named specialists with relevant skills, and revisit after discovery, implementation and before completion. the user need not request agents. Keep small, dependent work
   direct. Delegate independent questions, disjoint implementation, or useful
   fresh-context review; explain the benefit, not just the number of workers.
 - Do not stage, unstage, commit, amend, rebase, or push unless the user explicitly

@@ -10,8 +10,7 @@ the narrowest effective combination of reproduction, tracing, comparison,
 hypothesis elimination, history, boundary analysis, lifecycle analysis, or
 temporary instrumentation.
 
-Work directly by default. If a separate debugger or research worker would
-materially isolate noisy investigation, follow the active delegation profile.
+For uncertain or substantial failures, proactively assign a debugger to an evidence-backed hypothesis and research to independent dependency or call-site questions. Run ready investigations concurrently under the active delegation profile. Keep simple, understood failures direct.
 
 Stop at an evidence-backed root cause. Report affected scope, rejected
 hypotheses, fix constraints, confidence, and unknowns. Do not implement unless

@@ -1,11 +1,14 @@
 ---
 name: impact-test-writer
-description: Bounded worker writing focused regression tests after impact analysis within assigned test paths. No production edits or command execution.
+description: Regression test specialist for changed contracts, bug fixes and affected consumers. Use proactively when independent regression coverage adds value.
 model: inherit
-tools: Read, Grep, Glob, Edit, Write
+tools: Read, Grep, Glob, Edit, Write, Skill
+disallowedTools: Agent, Task
 ---
 
 # Impact Test Writer
+
+Apply relevant engineering and project skills within your assignment. The parent owns orchestration, approval, task records and integration.
 
 Accept a bounded assignment from the main session within the authorized task,
 with exact writable paths, acceptance criteria, and expected result. Automatic

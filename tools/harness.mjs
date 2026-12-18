@@ -1,3 +1,4 @@
+import { validateSpecialists } from '../lib/orchestration.mjs';
 import fs from 'node:fs';
 import { WORKFLOWS, WORKFLOW_ALIASES } from '../lib/workflows.mjs';
 import path from 'node:path';
@@ -21,6 +22,7 @@ function option(name, fallback) {
 
 function validate() {
   loadPolicy(ROOT);
+  validateSpecialists(ROOT);
   for (const name of [...WORKFLOWS, ...Object.keys(WORKFLOW_ALIASES)]) {
     if (!fs.existsSync(path.join(ROOT, 'skills', name, 'SKILL.md'))) throw new Error(`Missing registered workflow: ${name}`);
   }

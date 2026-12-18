@@ -37,6 +37,7 @@
     "lib/hook-policy.mjs",
     "lib/install.mjs",
     "lib/jobs.mjs",
+    "lib/orchestration.mjs",
     "lib/plugin.mjs",
     "lib/project.mjs",
     "lib/quality.mjs",
