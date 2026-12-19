@@ -1,6 +1,7 @@
 ---
 name: debug-mode
 description: Compatibility alias for diagnose-issue. Use when the user explicitly invokes the former debug-mode command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

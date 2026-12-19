@@ -1,6 +1,7 @@
 ---
 name: target-mode
 description: Compatibility alias for implement-feature with an explicit deadline or time budget.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

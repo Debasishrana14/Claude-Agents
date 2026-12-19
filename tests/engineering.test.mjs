@@ -174,10 +174,10 @@ test('CLI binds explicit task commands and rejects substitution', t => {
 test('read-only delegation permits only reader roles, writers still ask', t => {
   const { workspace, home } = fixture(t);
   install(ROOT, home, { delegation: 'read-only' });
-  for (const subagent_type of ['research', 'debugger', 'reviewer']) {
+  for (const subagent_type of ['research', 'code-explorer', 'architect', 'reviewer', 'security-reviewer']) {
     assert.deepEqual(handleHook(ROOT, home, hookInput(workspace, 'PreToolUse', { tool_name: 'Agent', tool_input: { subagent_type } })), {});
   }
-  for (const subagent_type of ['developer', 'general-purpose', 'unknown']) {
+  for (const subagent_type of ['developer', 'debugger', 'test-engineer', 'general-purpose', 'unknown']) {
     const result = handleHook(ROOT, home, hookInput(workspace, 'PreToolUse', { tool_name: 'Agent', tool_input: { subagent_type } }));
     assert.equal(result.hookSpecificOutput.permissionDecision, 'ask');
   }
@@ -336,7 +336,7 @@ test('automatic delegation removes launch approvals without changing other permi
   assert.ok(settings.permissions.deny.includes('Read(private.txt)'));
   assert.ok(settings.permissions.allow.includes('Agent'));
   assert.ok(settings.permissions.allow.includes('Task'));
-  for (const subagent_type of ['research', 'developer', 'feature-test-writer', 'general-purpose']) {
+  for (const subagent_type of ['research', 'developer', 'test-engineer', 'general-purpose']) {
     assert.deepEqual(handleHook(ROOT, home, hookInput(workspace, 'PreToolUse', { tool_name: 'Agent', tool_input: { subagent_type } })), {});
   }
   assert.match(handleHook(ROOT, home, hookInput(workspace, 'SessionStart')).hookSpecificOutput.additionalContext, /without per-agent approval/);

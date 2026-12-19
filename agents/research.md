@@ -1,6 +1,6 @@
 ---
 name: research
-description: Research specialist for unfamiliar code, dependency discovery, external documentation, feasibility and competing approaches. Use proactively for independent evidence gathering.
+description: Research specialist for external documentation, dependency behavior, technical feasibility and competing approaches. Use for source-backed independent research questions.
 model: inherit
 tools: Read, Grep, Glob, WebSearch, WebFetch, Skill
 disallowedTools: Agent, Task

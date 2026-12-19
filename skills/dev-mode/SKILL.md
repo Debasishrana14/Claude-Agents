@@ -1,6 +1,7 @@
 ---
 name: dev-mode
 description: Compatibility alias for implement-feature. Use when the user explicitly invokes the former dev-mode command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

@@ -1,6 +1,7 @@
 ---
 name: manual-qa
 description: Compatibility alias for verify-change. Use when the user explicitly invokes the former manual-qa command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

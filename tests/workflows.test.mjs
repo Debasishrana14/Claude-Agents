@@ -35,6 +35,14 @@ test('routing distinguishes planning, recovery, verification, and workflow imple
     ['Verify this patch against its acceptance criteria.', 'verify-change'],
     ['Build a resume-task skill.', 'implement-feature'],
     ['Plan and implement the feature.', 'implement-feature'],
+    ['Trace the execution flow of this feature.', 'explore-code'],
+    ['Design the architecture for this migration.', 'design-architecture'],
+    ['Write regression tests for the parser.', 'test-development'],
+    ['Audit the security of this repository.', 'review-security'],
+    ['Review the error handling in this API.', 'review-reliability'],
+    ['Profile the latency of this endpoint.', 'analyze-performance'],
+    ['Improve the harness skills using evidence.', 'improve-skill'],
+    ['Fix the security bug in this endpoint.', 'implement-feature'],
     ['Explain how to resume interrupted work.', 'conversation'],
     ['Do not resume the saved task.', 'conversation']
   ]) assert.equal(route(prompt).mode, mode, prompt);

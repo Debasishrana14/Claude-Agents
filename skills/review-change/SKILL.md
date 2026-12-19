@@ -1,6 +1,7 @@
 ---
 name: review-change
 description: Compatibility alias for review-code. Use when the user explicitly invokes the former review-change command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

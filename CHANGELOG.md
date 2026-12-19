@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Introduce code exploration, architecture and security specialists; consolidate
+  test writers into an executable test engineer. Add focused procedures for
+  reliability, performance and evidence-based skill improvement. Keep historical
+  skill commands explicit-only and load supporting guidance on demand.
+
+- Persist capability-selected specialist plans with dependency-aware scheduling,
+  atomic claims, write ownership, bounded retries, and interrupted-worker recovery.
+- Capture scoped user corrections and verified recovery lessons; expose approved
+  memory during main-session and specialist execution.
+- Record integrity-checked evaluation trials, compare paired outcomes with
+  confidence intervals, and gate promotion of the exact candidate revision.
+
 - Add an isolated paired code-quality calibration with frozen release snapshots,
   task prompts, evaluator-owned acceptance tests, and an evidence completeness
   gate. No model-driven quality result is implied by evaluator self-tests.

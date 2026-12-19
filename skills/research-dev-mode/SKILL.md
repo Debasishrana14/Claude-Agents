@@ -1,6 +1,7 @@
 ---
 name: research-dev-mode
 description: Compatibility alias for research-task. Use when the user explicitly invokes the former research-dev-mode command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

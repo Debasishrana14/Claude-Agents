@@ -9,6 +9,15 @@ Explore the question rather than converging prematurely on implementation.
 Identify assumptions, plausible approaches, theory, tradeoffs, failure modes,
 unknowns, and experiments that could distinguish alternatives.
 
+Translate the question into specific claims to verify. Prefer the relevant
+official documentation, upstream source, release notes, tests and primary
+research. For code or product comparisons, establish the version or commit and
+follow references to the implementation and test evidence. Distinguish a
+documented capability, an observed implementation, a reported experiment and
+an independently reproduced result. Check conflicting evidence and known
+limitations before accepting a conclusion. Record the URL and relevant version
+or file/symbol for material claims; label assumptions when evidence is unavailable.
+
 Reading, research, and authorized experiments are allowed directly. Keep
 prototypes isolated within the requested scope. Follow the active delegation
 profile; automatic mode also permits scoped prototype/test writers. A

@@ -2,7 +2,7 @@ import { validateSpecialists } from '../lib/orchestration.mjs';
 import fs from 'node:fs';
 import { WORKFLOWS, WORKFLOW_ALIASES } from '../lib/workflows.mjs';
 import path from 'node:path';
-import { ROOT, configHome, loadPolicy, readJSON } from '../lib/core.mjs';
+import { ROOT, assets, configHome, digest, loadPolicy, readJSON } from '../lib/core.mjs';
 import { doctor, install, rollback, uninstall } from '../lib/install.mjs';
 import { commitContext } from '../lib/git-context.mjs';
 import { projectContext, projectContract, registerProject, registeredProjects, resolveProject } from '../lib/project.mjs';
@@ -10,6 +10,9 @@ import { Jobs, executionStatus } from '../lib/jobs.mjs';
 import { validatePlugin } from '../lib/plugin.mjs';
 import { exportRelease } from '../lib/release.mjs';
 import { beginTask, checkpoint, completeTask, defineTask, getTask, listTasks, runCheck, status } from '../lib/runtime.mjs';
+import { recordFeedback, promoteLesson, revokeLesson, listLessons, forgetLesson } from '../lib/learning.mjs';
+import { createPlan, listPlans, getPlan, readyTasks, claimTask, attachAgent, finishTask, recoverTasks, cancelTask } from '../lib/scheduler.mjs';
+import { recordTrial, listTrials, compareTrials, evaluateCandidate } from '../lib/evaluation.mjs';
 
 const args = process.argv.slice(2);
 function option(name, fallback) {
@@ -38,7 +41,7 @@ function validate() {
       if (group !== 'rules' && frontmatter.match(/^name: ([a-z0-9-]+)$/m)?.[1] !== expectedName) throw new Error(`Frontmatter name must match ${expectedName}: ${file}`);
       if (group !== 'rules' && !/^description: \S.+$/m.test(frontmatter)) throw new Error(`Missing description: ${file}`);
       if (group === 'agents' && !/^model: inherit$/m.test(frontmatter)) throw new Error(`Harness workers must inherit the selected model: ${file}`);
-      if (group === 'skills' && /^disable-model-invocation: true$/m.test(frontmatter)) throw new Error(`Workflow is not discoverable: ${file}`);
+      if (group === 'skills' && /^disable-model-invocation: true$/m.test(frontmatter) !== Object.hasOwn(WORKFLOW_ALIASES, expectedName)) throw new Error(`Incorrect workflow discovery policy: ${file}`);
       if (/[A-Z]:[\\/]/.test(text)) throw new Error(`Machine-specific path: ${file}`);
     }
     counts[group] = files.length;
@@ -63,6 +66,47 @@ try {
   else if (command === 'uninstall') result = uninstall(home);
   else if (command === 'doctor') { result = doctor(ROOT, home); if (result.some(x => x.level === 'fail')) process.exitCode = 1; }
   else if (command === 'status') result = status(home, workspace);
+  else if (command === 'learning') {
+    const action = args.shift();
+    if (action === 'record') result = recordFeedback(home, workspace, { lesson: option('--lesson'), scope: option('--scope', 'project'), source: option('--source', 'attributed-user'), taskId: option('--task') });
+    else if (action === 'list') result = listLessons(home, workspace, { includeInactive: args.includes('--all') });
+    else if (action === 'promote') result = promoteLesson(home, workspace, args[0], { taskId: option('--task') });
+    else if (action === 'revoke') result = revokeLesson(home, workspace, args[0]);
+    else if (action === 'forget') result = forgetLesson(home, workspace, args[0]);
+    else throw new Error('Learning actions: record --lesson TEXT [--source attributed-user|user|self] [--scope project] [--task ID], list [--all], promote ID --task ID, revoke ID, forget ID');
+  }
+  else if (command === 'plan') {
+    const action = args.shift();
+    if (['create', 'claim', 'attach', 'finish', 'recover', 'cancel'].includes(action) && !/^[a-f0-9]{32}$/.test(session || '')) throw new Error('Use the current session-bound runtime CLI for plan mutations');
+    const data = () => readJSON(option('--file'));
+    if (action === 'create') result = createPlan(home, workspace, session, data());
+    else if (action === 'list') result = listPlans(home, workspace);
+    else if (action === 'show') result = getPlan(home, workspace, args[0]);
+    else if (action === 'ready') result = readyTasks(home, workspace, args[0]);
+    else if (action === 'claim') result = claimTask(home, workspace, args[0], args[1], session);
+    else if (action === 'attach') result = attachAgent(home, workspace, args[0], args[1], args[2], args[3], session);
+    else if (action === 'finish') result = finishTask(home, workspace, args[0], args[1], args[2], data(), session);
+    else if (action === 'recover') result = recoverTasks(home, workspace, args[0], session, { confirmedStopped: args.includes('--confirmed-stopped') });
+    else if (action === 'cancel') result = cancelTask(home, workspace, args[0], args[1], option('--reason'), session);
+    else throw new Error('Plan actions: create --file JSON, list, show ID, ready ID, claim ID TASK, attach ID TASK CLAIM AGENT, finish ID TASK CLAIM --file JSON, recover ID --confirmed-stopped, cancel ID TASK --reason TEXT');
+  }
+  else if (command === 'evaluation') {
+    const action = args.shift();
+    if (action === 'record') result = recordTrial(home, readJSON(option('--file')));
+    else if (action === 'list') result = listTrials(home);
+    else if (action === 'compare') result = compareTrials(listTrials(home), readJSON(option('--file')));
+    else if (action === 'gate') result = evaluateCandidate(listTrials(home), readJSON(option('--file')));
+    else if (action === 'revision') result = { revision: digest(JSON.stringify(Object.fromEntries(assets(ROOT).map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))])))) };
+    else if (action === 'promote') {
+      const criteria = readJSON(option('--file'));
+      const revision = digest(JSON.stringify(Object.fromEntries(assets(ROOT).map(file => [file, digest(fs.readFileSync(path.join(ROOT, file)))]))));
+      if (criteria.candidate !== revision) throw new Error('Candidate evidence does not match this release content');
+      const gate = evaluateCandidate(listTrials(home), criteria);
+      if (!gate.eligible) { result = gate; process.exitCode = 1; }
+      else { validate(); result = { gate, installation: install(ROOT, home, { delegation: option('--delegation'), model: option('--model'), expectedRevision: revision }) }; }
+    }
+    else throw new Error('Evaluation actions: record --file JSON, list, compare --file JSON, gate --file JSON, revision, promote --file JSON');
+  }
   else if (command === 'commit-context') result = commitContext(workspace);
   else if (command === 'project-context') result = projectContext(workspace);
   else if (command === 'execution-status') result = executionStatus(home);
@@ -123,6 +167,7 @@ try {
   } else if (command === 'help') result = {
     usage: 'node tools/harness.mjs COMMAND [--home CLAUDE_CONFIG_DIR] [--workspace PROJECT]',
     distribution: 'export --output PATH prepares an allowlisted public folder without Git history; use source checkout, not an installed runtime release',
+    enterprise: ['learning record|list|promote|revoke|forget', 'plan create|list|show|ready|claim|attach|finish|recover|cancel', 'evaluation record|list|compare|gate|revision|promote'],
     commands: ['operations-status', 'execution-status', 'projects list | projects add ALIAS --path CHECKOUT', 'jobs submit --image sha256:ID -- executable arguments', 'jobs start|status|show|cancel|logs|remove ID', 'jobs list', 'validate', 'install [--delegation automatic|manual|read-only] [--model sonnet|opus|haiku]', 'doctor', 'status', 'project-context [--workspace PROJECT]', 'commit-context [--workspace REPOSITORY]', 'rollback', 'uninstall (legacy installation; all recorded upgrades)', 'task begin --title TEXT [--mode MODE]', 'task list', 'task show ID', 'task define ID --criteria TEXT --required-checks label,label --check-commands JSON | --from-project', 'task checkpoint ID --note TEXT [--status running|paused|blocked|cancelled]', 'task check ID [--label NAME] -- executable arguments', 'task complete ID --summary TEXT [--skip-reason TEXT] [--acceptance-note TEXT]']
   };
   else throw new Error(`Unknown command: ${command}`);

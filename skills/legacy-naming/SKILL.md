@@ -1,6 +1,7 @@
 ---
 name: legacy-naming
 description: Compatibility alias for apply-conventions. Use when the user explicitly invokes the former legacy-naming command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

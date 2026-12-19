@@ -1,6 +1,7 @@
 ---
 name: commit-message
 description: Compatibility alias for write-commit. Use when the user explicitly invokes the former commit-message command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

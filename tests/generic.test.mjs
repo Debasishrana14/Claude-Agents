@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, assets, readJSON, writeJSON } from '../lib/core.mjs';
+import { ROOT, assets, digest, readJSON, writeJSON } from '../lib/core.mjs';
 import { businessContext, projectContext, projectContract } from '../lib/project.mjs';
 import { install, rollback, uninstall } from '../lib/install.mjs';
 import { handleHook, status } from '../lib/runtime.mjs';
 import { validatePlugin } from '../lib/plugin.mjs';
+import { recordFeedback } from '../lib/learning.mjs';
+import { createPlan, claimTask, attachAgent } from '../lib/scheduler.mjs';
 
 function fixture(t) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'generic harness '));
@@ -27,6 +29,34 @@ function copySource(base) {
   return source;
 }
 const input = (cwd, event = 'SessionStart', extra = {}) => ({ cwd, session_id: 'generic-session', hook_event_name: event, ...extra });
+
+test('prompt hooks recall scoped corrections and validate claimed native launches', t => {
+  const { workspace, other, home } = fixture(t);
+  recordFeedback(home, workspace, { lesson: 'Use the established project naming convention.' });
+  const prompt = cwd => handleHook(ROOT, home, input(cwd, 'UserPromptSubmit', { prompt: 'Continue' })).hookSpecificOutput.additionalContext;
+  fs.mkdirSync(path.join(workspace, '.claude', 'skills', 'domain-guide'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, '.claude', 'skills', 'domain-guide', 'SKILL.md'), '---\nname: domain-guide\ndescription: Domain-specific checkout rules\n---\nPrivate body.');
+  assert.match(prompt(workspace), /Use the established project naming convention/);
+  assert.match(prompt(workspace), /Domain-specific checkout rules/);
+  assert.doesNotMatch(prompt(workspace), /Private body/);
+  assert.doesNotMatch(prompt(other), /Domain-specific checkout rules/);
+  assert.doesNotMatch(prompt(other), /Use the established project naming convention/);
+  const saved = handleHook(ROOT, home, input(workspace, 'UserPromptSubmit', { prompt: 'Remember for this project: Prefer existing helpers.' }));
+  assert.match(saved.hookSpecificOutput.additionalContext, /Explicit user preference saved/);
+  assert.match(prompt(workspace), /Prefer existing helpers/);
+  assert.doesNotMatch(prompt(other), /Prefer existing helpers/);
+  const session = digest('generic-session').slice(0, 32);
+  const plan = createPlan(home, workspace, session, { objective: 'Investigate', tasks: [{ id: 'research', objective: 'Inspect sources', skills: ['research-task'] }] });
+  const { claim } = claimTask(home, workspace, plan.id, 'research', session);
+  const launch = (type, id) => handleHook(ROOT, home, input(workspace, 'PreToolUse', { tool_name: 'Agent', tool_use_id: id, tool_input: { subagent_type: type, prompt: `EVA assignment: ${plan.id} research ${claim.id}\nInspect sources` } }));
+  assert.equal(launch('developer', 'wrong').hookSpecificOutput.permissionDecision, 'deny');
+  assert.notEqual(launch('research', 'right').hookSpecificOutput?.permissionDecision, 'deny');
+  assert.notEqual(launch('research', 'right').hookSpecificOutput?.permissionDecision, 'deny');
+  assert.equal(launch('research', 'duplicate').hookSpecificOutput.permissionDecision, 'deny');
+  attachAgent(home, workspace, plan.id, 'research', claim.id, 'worker-a', session);
+  const write = handleHook(ROOT, home, input(workspace, 'PreToolUse', { agent_id: 'worker-a', tool_name: 'Write', tool_input: { file_path: path.join(workspace, 'unexpected.txt') } }));
+  assert.equal(write.hookSpecificOutput.permissionDecision, 'deny');
+});
 
 test('core operates without a business pack and cannot load EVA domain guides globally', t => {
   const { home, workspace } = fixture(t);
@@ -201,9 +231,15 @@ test('orchestration injects registered skill content into actual plugin speciali
   assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:debugger:.*engineering:diagnose-issue/);
   assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:developer:.*engineering:implement-feature/);
   assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:reviewer:.*engineering:review-code/);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:code-explorer:.*engineering:explore-code/);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:architect:.*engineering:design-architecture/);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:test-engineer:.*engineering:test-development/);
+  assert.match(prompt.hookSpecificOutput.additionalContext, /engineering:security-reviewer:.*engineering:review-security/);
+  assert.doesNotMatch(prompt.hookSpecificOutput.additionalContext, /engineering:(?:feature-test-writer|impact-test-writer):/);
   const launch = handleHook(ROOT, home, input(workspace, 'SubagentStart', { agent_type: 'engineering:developer' }), options);
   assert.match(launch.hookSpecificOutput.additionalContext, /Coordinator-only steps/);
   assert.match(launch.hookSpecificOutput.additionalContext, /Search existing definitions, consumers, and tests/);
+  assert.doesNotMatch(launch.hookSpecificOutput.additionalContext, /Learn conventions from evidence/);
   assert.deepEqual(handleHook(ROOT, home, input(workspace, 'SubagentStart', { agent_type: 'developer' }), options), {});
   assert.deepEqual(status(home, workspace).activation.specialistsStarted, ['developer']);
 });

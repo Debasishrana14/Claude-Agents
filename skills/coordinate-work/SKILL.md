@@ -1,6 +1,7 @@
 ---
 name: coordinate-work
 description: Compatibility alias for coordinate-tasks. Use when the user explicitly invokes the former coordinate-work command.
+disable-model-invocation: true
 ---
 
 # Compatibility Alias

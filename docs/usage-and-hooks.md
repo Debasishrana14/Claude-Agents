@@ -201,6 +201,20 @@ error-free output; see [release preparation](releasing.md).
 
 ## Skill-aware orchestration
 
+The specialist catalogue contains eight agents. Code explorer traces repository
+flows, research gathers external evidence, architect evaluates design choices,
+debugger reproduces failures, developer implements, test engineer writes and runs
+tests, reviewer checks correctness and reliability, and security reviewer traces
+security-sensitive paths. Historical feature-test-writer and impact-test-writer
+assignments resolve to test-engineer in the scheduler. The nine legacy skill
+commands remain manually callable; automatic discovery offers the canonical skills.
+
+The specialist startup hook supplies the primary procedure and lists secondary
+skills for selective activation. Debugger and test engineer can execute focused
+checks subject to native permissions. The read-only delegation profile requires
+approval to launch command-executing specialists. Manual QA details load only
+when drafting or executing manual cases.
+
 The main session acts as orchestrator. Each prompt receives the registered
 specialist capabilities and relevant skills, using plugin-scoped identifiers
 where applicable. The coordinator interprets the entire conversation and
@@ -214,3 +228,86 @@ continue to govern tool access.
 execution evidence, not a measure of delegation quality or missed opportunities.
 The model still makes semantic scheduling decisions; model-driven evaluation is
 needed to measure whether its choices improve outcomes.
+
+## Durable coordination and learning
+
+The hook-provided runtime CLI uses the current checkout and hashed session ID.
+For substantial delegated objectives, prepare a JSON plan with this shape:
+
+```json
+{
+  "objective": "Fix and independently review the checkout flow",
+  "tasks": [
+    {"id":"diagnose","objective":"Trace the failure","skills":["diagnose-issue"]},
+    {"id":"fix","objective":"Implement the diagnosed repair","skills":["implement-feature"],"dependsOn":["diagnose"],"writePaths":["src/checkout.js"]},
+    {"id":"review","objective":"Review the repair","skills":["review-code"],"dependsOn":["fix"]}
+  ]
+}
+```
+
+Use `plan create --file PLAN.json`, `plan ready PLAN_ID`, then `plan claim
+PLAN_ID TASK_ID`. Supply an explicit specialist when registered capabilities
+match multiple roles. The claim result supplies the specialist and claim ID.
+Begin the native Agent prompt with `EVA assignment: PLAN_ID TASK_ID CLAIM_ID`.
+The launch hook rejects stale, mismatched and duplicate claims. `plan attach
+PLAN_ID TASK_ID CLAIM_ID AGENT_ID` links the native identifier when available.
+Finish with `plan finish PLAN_ID TASK_ID CLAIM_ID --file RESULT.json`, where
+the document contains `status` (`completed` or `failed`), `summary`, and
+`evidence` (required for completion). When a launched worker has no observed
+stop event, include `confirmedStopped: true` only after checking termination.
+Unmarked native launches use the ordinary delegation policy. Reinspect the ready queue after handoffs.
+Use `plan recover PLAN_ID --confirmed-stopped` only after reconciling abandoned
+workers and their partial changes. Claims serialize overlapping declared writer
+paths across plans in one checkout. When native file hooks expose an attached
+agent ID, direct edits outside its active claim are denied. Native permissions
+govern other writes, including shell commands.
+
+The coordinator records explicit durable user corrections with `learning record
+--lesson TEXT --source attributed-user`, scoped to the current project. For direct
+operator-entered lessons use `--source user`. Use
+`--scope global` only for an explicitly cross-project preference.
+The direct user messages `Remember for this project: TEXT` and `Remember across
+projects: TEXT` are persisted by the prompt hook itself. Other corrections are
+interpreted and distilled by the coordinator. For verified
+failure recovery use `learning record --lesson TEXT --source self --task ID`,
+then `learning promote LESSON_ID --task ID` after the task completes. Promotion
+requires a recorded failed check followed by a matching passing check on the
+completed task revision. This evidence supports recovery; causal attribution
+still depends on the quality of the check and lesson. Approved lessons appear
+in subsequent prompt context. Current instructions and policy take precedence.
+Use `learning list --all`, `learning revoke ID`, or `learning forget ID` to
+inspect, disable or delete stored lessons. Store only distilled, nonsecret facts.
+
+## Comparative release evidence
+
+`evaluation revision` gives the digest of the current runtime assets. For each
+actual run, `evaluation record --file TRIAL.json` records an immutable trial
+identity and verifies the referenced artifact SHA-256. Trial records contain
+`caseId`, `split` (development, heldout or regression), `revision`, `model`,
+`environment`, `replicate`, `evidence` (`artifact`, `sha256`), `outcome`
+(`accepted`, `checksPassed`, `violations`) and `metrics` (`durationMs`, optional
+`tokens`, `costUsd`, `delegations`, `userCorrections`, `recurringFailures`,
+`recoveredFailures`, `missedDelegations`, `unnecessaryDelegations`). The evaluator must preserve
+failed trials and keep heldout cases inaccessible to the candidate author.
+
+Use `evaluation compare --file COMPARISON.json` with `baseline`, `candidate`,
+and `split`. Use `evaluation gate --file GATE.json` with baseline and candidate
+revision digests and optional `minHeldoutPairs`, `minRegressionPairs`, and
+`minimumImprovement`. The gate examines independent cases, matched executions,
+safety violations, regression losses and the conservative 95% improvement
+interval. `evaluation promote --file GATE.json` installs the exact evaluated
+candidate when eligible; ordinary installation remains available for local
+development and calibration. The existing `rollback` command restores the
+previous installation. The operator supplies trial outcomes and must ensure
+independent acceptance, representative cases and trustworthy measurement.
+
+For executable synthetic calibration, prepare the paired suite using
+`node tools/quality.mjs prepare`, authenticate each prepared per-trial config
+independently, then run `node tools/quality.mjs run --manifest FILE --settings FILE`.
+The settings JSON contains `baselineConfigs` and `candidateConfigs` (trial ID to
+prepared config directory maps), `expectedActualModel`, `maxCost`, and
+`maxSecondsPerTrial`. The runner records reported model identity, plugin path,
+cost, token usage, attempt outcomes and independent acceptance checks. Unknown
+spend or configuration identity stops the run. Independent review and scope
+assessment still require separate evidence. Use an OS-level isolated runner for
+heldout work; separate config directories alone provide no filesystem isolation.

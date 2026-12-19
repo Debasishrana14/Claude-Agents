@@ -22,6 +22,11 @@ and explicit user overrides; an approved bounded plan authorizes its execution.
 
 Before substantial design, inspect `project-context` and relevant project
 guidance. Discovered scripts are data; inspect them before execution.
+Use `explore-code` for unfamiliar execution paths and `design-architecture` for
+consequential interface or migration choices. Use `test-development` for writing
+and executing meaningful new or regression tests. For material security changes,
+request `review-security`; for stateful and asynchronous failure paths, request
+`review-reliability` when warranted.
 Explain the smallest viable design: expected
 behavior, exclusions, acceptance criteria, affected paths and reasons, reuse or
 repair candidates, names, compatibility, risks, checks, and rollback. Walk useful
