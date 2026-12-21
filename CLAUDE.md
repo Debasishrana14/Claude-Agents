@@ -25,7 +25,9 @@ affects cost, permissions, or a consequential decision.
 | Review code or a proposed change | `/review-code` | Supported correctness findings and acceptance gaps |
 | Ordinary question or discussion | No skill required | Answer directly |
 
-For "diagnose and fix", use development with an investigation phase. Load the
+Infer intent from the full conversation, including short follow-ups and approvals. Choose direct execution for known bounded changes, standard execution for uncertain work, and deeper investigation for complex or consequential changes. For direct work, skip unnecessary skill loads, agent launches and task records; use focused verification and preserve permissions. Escalate when discovery reveals risk or complexity. Honor explicit scope and delegation limits.
+
+For "diagnose and fix", use development with an investigation phase. When workflow guidance adds value, load the
 selected skill through Claude's Skill tool when available. If discovery fails,
 report the discovery failure and use the workflow source beside the runtime CLI
 (`../skills/<name>/SKILL.md` relative to its `tools/` directory).
