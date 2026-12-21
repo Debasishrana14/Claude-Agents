@@ -57,6 +57,12 @@ assignments whenever a prerequisite completes. Keep the parent task checkpoint
 linked to the plan ID. The durable scheduler coordinates claims and dependencies.
 Start the Agent prompt with `EVA assignment: PLAN_ID TASK_ID CLAIM_ID` on its own
 line so the launch hook can validate the assignment against its recorded claim.
+Scheduled writers must attach their actual native agent ID before the first
+direct edit, using the registration command supplied at worker startup if the
+parent has not already attached them. Reserve writable paths until the worker
+has stopped and its result is reconciled. Main-session direct edits must also
+respect active worker reservations. If a launch is unbound, resolve its identity
+before starting unrelated writer work in the same session.
 For launched claims without an observed native stop event, include
 `"confirmedStopped": true` in the finish document only after confirming worker
 termination. Reconcile denied or failed launches before releasing their claims.

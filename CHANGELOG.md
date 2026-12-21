@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Enforce active scheduled direct-write reservations across workers and the main
+  session, require native agent attachment before scheduled writer edits, and
+  reject nested delegation when subagent metadata is available.
+- Bound and relevance-rank local skill metadata and inferred lessons; reduce
+  routing context for ordinary conversation.
+- Expand independent synthetic acceptance cases from three to thirty, add a native
+  Claude Code baseline, and report observed paired overhead by task.
+- Recover abandoned state locks only when the recorded owner process is confirmed
+  dead and the original lock identity is preserved. Add a case-weighted acceptance
+  threshold and optional small-task token overhead limits to the release gate.
+
 - Introduce code exploration, architecture and security specialists; consolidate
   test writers into an executable test engineer. Add focused procedures for
   reliability, performance and evidence-based skill improvement. Keep historical

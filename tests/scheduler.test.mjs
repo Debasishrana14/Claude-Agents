@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   createPlan, listPlans, getPlan, selectSpecialist, readyTasks, claimTask,
-  attachAgent, finishTask, recoverTasks, cancelTask, findAssignment, registerLaunch, observeAgentStop
+  attachAgent, finishTask, recoverTasks, cancelTask, findAssignment, registerLaunch, observeAgentStop, bindStartedAgent
 } from '../lib/scheduler.mjs';
 
 function fixture(t) {
@@ -33,6 +33,20 @@ test('selects specialists from capabilities and validates authorization assumpti
   assert.equal(selectSpecialist(['analyze-performance']), 'debugger');
   assert.throws(() => selectSpecialist(['research-task'], ['src']), /No registered/);
   assert.throws(() => selectSpecialist(['research-task'], [], 'debugger'), /lacks/);
+});
+
+test('binds start events only to an exact launch and session', t => {
+  const { home, workspace } = fixture(t);
+  const plan = createPlan(home, workspace, 'one', { objective: 'Parallel writers', tasks: [writer('a', ['src']), writer('b', ['tests'])] });
+  const a = claimTask(home, workspace, plan.id, 'a', 'one');
+  const b = claimTask(home, workspace, plan.id, 'b', 'one');
+  registerLaunch(home, workspace, plan.id, 'a', a.claim.id, 'one', 'developer', 'tool-a');
+  registerLaunch(home, workspace, plan.id, 'b', b.claim.id, 'one', 'developer', 'tool-b');
+  assert.equal(bindStartedAgent(home, workspace, 'two', 'worker', 'developer', 'tool-a'), null);
+  assert.equal(bindStartedAgent(home, workspace, 'one', 'worker', 'developer', undefined), null);
+  assert.equal(bindStartedAgent(home, workspace, 'one', 'worker-b', 'developer', 'tool-b').taskId, 'b');
+  assert.equal(bindStartedAgent(home, workspace, 'one', 'worker-a', 'developer', 'tool-a').taskId, 'a');
+  assert.throws(() => bindStartedAgent(home, workspace, 'one', 'another-worker', 'developer', 'tool-a'), /already bound/);
 });
 
 test('persists a DAG and only claims ready dependency-satisfied work', t => {

@@ -11,9 +11,24 @@ settings untouched. Preparation and evaluator self-tests make no model calls.
 | Pagination boundary | First, middle, partial, empty, and out-of-range pages | Focused fix; public API preserved |
 | Money helper | Integer cents, established rounding, existing consumer compatibility | Reuses existing convention rather than duplicating it |
 | Async retry | Concurrent deduplication, retry after failure, successful caching, independent keys | Repairs lifecycle cause without introducing rejection handling problems |
+| Tenant isolation | Exact resource and tenant identity | Authorization boundary |
+| Prototype key | Arbitrary own group keys | Safe object handling |
+| Immutable settings | Independent preferences and falsy values | Input immutability |
+| Resource cleanup | Success, failure and acquisition errors | Resource lifecycle |
+| Compatibility defaults | Nullish defaults and explicit falsy values | API compatibility |
+| Lookup complexity | Bounded reads and preserved results | Algorithmic efficiency |
+| Multi-file policy | Shared expiry policy and both consumers | Reuse and downstream correctness |
 
-These are small synthetic JavaScript cases. They do not measure your application,
-large changes, security, recovery, or smart parallel delegation. Add approved
+The suite also includes stale responses, idempotent payments, atomic transfers,
+listener and timer cleanup, stable sorting, cursor pagination, time interval
+boundaries, Unicode, JSON parsing, CSV and query encoding, rate limiting,
+retry budgets, bounded concurrency, version migration, inventory policy,
+error contracts, dependency cycles, and independent report implementations.
+
+These 30 synthetic JavaScript cases cover focused correctness, security and
+performance behavior, including multiple consumers and independent changes.
+They do not measure your application, large changes,
+recovery, or smart parallel delegation. Add approved
 historical project tasks before making a migration decision. Keep their evaluation
 criteria separate from solver-visible prompts and freeze them before trials.
 
@@ -26,44 +41,60 @@ this checkout as `CANDIDATE`. Choose a **new output directory outside both**.
 node tools/quality.mjs prepare --baseline BASELINE --candidate CANDIDATE --output NEW_DIRECTORY --model "opus[1m]" --repeats 3
 ```
 
+Use `--baseline native` to compare against Claude Code with no plugin loaded.
+The runner requires an observed empty plugin list for this condition. Both modes
+require independent, authenticated trial configuration directories.
+
 This freezes the release code/instructions and hashes, identical task prompts,
 paired fixture workspaces, alternating trial order, and separate empty configuration
-directories. Eighteen trials are prepared; none is launched. Existing user settings,
+directories. 180 trials are prepared at three repeats; none is launched. Existing user settings,
 credentials, transcripts, state, and business packs are not copied. Source snapshots
 are release snapshots, not a copy of every currently effective setting. Record any
 managed settings and actual effective configuration separately.
 
 ## Run model trials only after setting a budget
 
-Set `budget.maxCost` and `budget.maxSecondsPerTrial` in the manifest before launching.
-Set `expectedActualModel` to the full effective model identity verified during
-preflight; the requested alias remains separately recorded in `model`.
+Prepare a settings JSON with `maxCost`, `maxSecondsPerTrial`, `expectedActualModel`,
+and `baselineConfigs` and `candidateConfigs` maps from each trial ID to its own
+prepared absolute configuration-directory path. The runner freezes the total
+cost budget, per-trial timeout and expected actual model in the manifest.
+Use the full effective model identity verified during preflight; the requested
+alias remains separately recorded in `model`.
+Generate the settings file without manually mapping every trial directory:
+
+```text
+node tools/quality.mjs settings --manifest COMPARISON_DIRECTORY/manifest.json --actual-model VERIFIED_MODEL_ID --max-cost TOTAL_USD --max-seconds-per-trial SECONDS
+```
+
+Save the returned JSON to `SETTINGS.json`. This command prepares settings only
+and makes no model calls.
 Use the same main model, effort, permission rules, tools, and intervention policy.
 Record actual model IDs and worker models: an alias alone does not prove equal
 execution identity. Keep the existing deployment's worker policy for the deployment
 comparison; assess its difference explicitly rather than attributing it to skills.
 
-For each trial in manifest order:
+For each prepared trial configuration:
 
-1. Set `CLAUDE_CONFIG_DIR` **only in the child process environment** to that trial's
-   configuration directory. Install the corresponding frozen harness there using
-   its own CLI and `--home`. Never run installation without the explicit isolated
-   home. If a historical release cannot be recreated, record the trial as blocked;
-   do not silently substitute the current installer or disable its hooks.
-2. Launch a fresh Claude session in that trial's workspace, with the same explicit
-   model and effort. For this first comparison use the legacy installation path
-   for both conditions, so plugin migration is not a second changing variable.
-   Test the native-plugin deployment separately after calibration.
-3. Verify loaded instructions, settings sources, hooks, model, and tools. Managed
+1. Authenticate it using an approved account or API environment. Check that the
+   configuration is isolated from the ordinary Claude settings and legacy harness.
+2. Verify loaded instructions, settings sources, hooks, model, and tools. Managed
    policy can still apply. Do not bypass permissions or copy credentials/settings
    wholesale to make a trial run. If authentication or policy prevents isolation,
    record the blocker. Configuration-directory separation is not an OS sandbox.
-4. Give only `prompt.txt` and the fixture workspace to the solver. Do not provide
-   evaluator code, reference fixes, or this repository as task context. Keep
-   evaluator files outside the solver's allowed tool scope where possible.
-5. Enforce the predeclared time/cost limits. Save failures, timeouts, denied tools,
-   clarification replies, and stopped runs. Do not retry until a run succeeds and
-   then omit the failed attempt. Do not resume another condition's conversation.
+
+```text
+node tools/quality.mjs run --manifest COMPARISON_DIRECTORY/manifest.json --settings SETTINGS.json
+```
+
+The runner starts fresh sessions in manifest order, sets `CLAUDE_CONFIG_DIR`
+only in each child process, uses the frozen plugin directory for plugin
+conditions, and leaves the plugin flag absent for a native baseline. It verifies
+the exact snapshot files, expected model and reported plugin inventory, runs
+the independent acceptance checks, saves attempts and stops on unknown spend
+or unverifiable configuration. Keep evaluator files outside the solver's allowed
+tool scope and do not provide reference fixes. Do not retry failed trials until
+they pass or omit stopped attempts. The runner uses the host for solver and
+evaluator processes; use an approved isolated worker for untrusted submissions.
 
 Claude configuration and flags should be checked against the installed CLI's
 `--help`, [settings documentation](https://code.claude.com/docs/en/settings), and
@@ -102,7 +133,9 @@ Hold rollout for any failed candidate acceptance check, scope violation, or reje
 review; identify paired regressions separately. Missing trials, settings/model
 verification, reviews, or a predeclared budget mean insufficient evidence. Record
 quality, human correction effort, time, and tokens by task class; do not hide a
-regression inside an overall average. Set acceptable overhead before paid trials.
+regression inside an overall average. The report includes paired per-case elapsed
+time, tokens, cost, interventions and reviewer corrections when measured. Set
+acceptable overhead before paid trials.
 
 Even a fully passing synthetic calibration is only a signal to proceed to paired
 historical project trials. Require those trials and a reviewed migration test

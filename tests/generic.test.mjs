@@ -58,6 +58,54 @@ test('prompt hooks recall scoped corrections and validate claimed native launche
   assert.equal(write.hookSpecificOutput.permissionDecision, 'deny');
 });
 
+test('scheduled writers cannot edit before attachment or trespass on active reservations', t => {
+  const { workspace, home } = fixture(t);
+  const session = digest('generic-session').slice(0, 32);
+  const plan = createPlan(home, workspace, session, { objective: 'Build', tasks: [{ id: 'build', objective: 'Implement', skills: ['implement-feature'], writePaths: ['src'] }] });
+  const { claim } = claimTask(home, workspace, plan.id, 'build', session);
+  const launch = handleHook(ROOT, home, input(workspace, 'PreToolUse', { tool_name: 'Agent', tool_use_id: 'launch-1', tool_input: { subagent_type: 'developer', prompt: `EVA assignment: ${plan.id} build ${claim.id}\nImplement` } }));
+  assert.equal(launch.hookSpecificOutput?.permissionDecision, undefined);
+  const write = (file, agent_id) => handleHook(ROOT, home, input(workspace, 'PreToolUse', { agent_id, tool_name: 'Write', tool_input: { file_path: path.join(workspace, file) } })).hookSpecificOutput?.permissionDecision;
+  assert.equal(write('unrelated.txt', 'worker'), 'deny');
+  assert.equal(write('src/file.txt'), 'deny');
+  assert.equal(write('other.txt'), undefined);
+  const start = handleHook(ROOT, home, input(workspace, 'SubagentStart', { agent_type: 'developer', agent_id: 'worker' }));
+  assert.match(start.hookSpecificOutput.additionalContext, /plan attach PLAN_ID TASK_ID CLAIM_ID/);
+  attachAgent(home, workspace, plan.id, 'build', claim.id, 'worker', session);
+  assert.equal(write('src/file.txt', 'worker'), undefined);
+  assert.equal(write('other.txt', 'worker'), 'deny');
+  assert.equal(write('src/file.txt', 'other-worker'), 'deny');
+  assert.equal(handleHook(ROOT, home, input(workspace, 'PreToolUse', { agent_id: 'worker', tool_name: 'Agent', tool_input: { subagent_type: 'research' } })).hookSpecificOutput.permissionDecision, 'deny');
+  handleHook(ROOT, home, input(workspace, 'SubagentStop', { agent_id: 'worker' }));
+  assert.equal(write('src/file.txt', 'worker'), 'deny');
+});
+
+test('stop reminds the coordinator about pending scheduled work and preserves loop protection', t => {
+  const { workspace, home } = fixture(t);
+  const session = digest('generic-session').slice(0, 32);
+  createPlan(home, workspace, session, { objective: 'Investigate', tasks: [{ id: 'research', objective: 'Inspect', skills: ['research-task'] }] });
+  assert.equal(handleHook(ROOT, home, input(workspace, 'Stop')).decision, 'block');
+  assert.deepEqual(handleHook(ROOT, home, input(workspace, 'Stop', { stop_hook_active: true })), {});
+});
+
+test('native agent response binds exact background launch and records only bounded telemetry', t => {
+  const { workspace, home } = fixture(t);
+  const session = digest('generic-session').slice(0, 32);
+  const plan = createPlan(home, workspace, session, { objective: 'Build', tasks: [{ id: 'build', objective: 'Implement', skills: ['implement-feature'], writePaths: ['src'] }] });
+  const { claim } = claimTask(home, workspace, plan.id, 'build', session);
+  const tool = { tool_name: 'Agent', tool_use_id: 'launch-1', tool_input: { subagent_type: 'developer', prompt: `EVA assignment: ${plan.id} build ${claim.id}\nImplement` } };
+  handleHook(ROOT, home, input(workspace, 'PreToolUse', tool));
+  handleHook(ROOT, home, input(workspace, 'PostToolUse', { ...tool, tool_response: { status: 'async_launched', agentId: 'worker', resolvedModel: 'claude-sonnet', content: 'PRIVATE_RESULT' } }));
+  const write = file => handleHook(ROOT, home, input(workspace, 'PreToolUse', { agent_id: 'worker', tool_name: 'Write', tool_input: { file_path: path.join(workspace, file) } })).hookSpecificOutput?.permissionDecision;
+  assert.equal(write('src/file.txt'), undefined);
+  assert.equal(write('outside.txt'), 'deny');
+  handleHook(ROOT, home, input(workspace, 'PostToolUse', { ...tool, tool_response: { status: 'completed', agentId: 'worker', totalTokens: 42, totalDurationMs: 500, content: 'PRIVATE_RESULT' } }));
+  assert.equal(write('src/file.txt'), 'deny');
+  const observed = status(home, workspace);
+  assert.ok(observed.recentEvents.some(event => event.workerFinalRequestTokens === 42));
+  assert.doesNotMatch(JSON.stringify(observed.recentEvents), /PRIVATE_RESULT/);
+});
+
 test('core operates without a business pack and cannot load EVA domain guides globally', t => {
   const { home, workspace } = fixture(t);
   assert.deepEqual(businessContext(workspace), { entryPoint: null, documents: [] });

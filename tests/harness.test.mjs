@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { ROOT, loadPolicy, readJSON, route, writeJSON } from '../lib/core.mjs';
+import { ROOT, loadPolicy, readJSON, route, writeJSON, lock } from '../lib/core.mjs';
 import { doctor, install, rollback } from '../lib/install.mjs';
 import { beginTask, checkpoint, completeTask, fingerprint, handleHook, prune, runCheck, status } from '../lib/runtime.mjs';
 
@@ -18,6 +18,21 @@ function fixture(t) {
 }
 const policy = loadPolicy(ROOT);
 const input = (workspace, event, extra = {}) => ({ session_id: 'test-session', cwd: workspace, hook_event_name: event, ...extra });
+
+test('recoverable stale lock is reclaimed only after its recorded process exits', t => {
+  const { home } = fixture(t);
+  const file = path.join(home, '.lock');
+  const child = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
+  assert.equal(child.status, 0);
+  const pid = Number(child.stdout);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  writeJSON(file, { pid, at: new Date().toISOString() });
+  assert.equal(lock(home, () => 'recovered'), 'recovered');
+  assert.equal(fs.existsSync(file), false);
+  writeJSON(file, { pid: process.pid, at: new Date(0).toISOString() });
+  assert.throws(() => lock(home, () => assert.fail('live owner must keep the lock')), /Operation already running/);
+  assert.equal(readJSON(file).pid, process.pid);
+});
 
 test('routing respects explicit modes and distinguishes diagnosis from repair', () => {
   for (const [prompt, expected] of [

@@ -75,5 +75,5 @@ test('native Claude discovers, updates, switches, and removes only the selected 
   assert.equal(otherRemaining.installPath, otherInstalled.installPath);
   assert.equal(fs.existsSync(otherRemaining.installPath), true);
   assert.deepEqual(readJSON(otherSettings), otherSettingsBeforeRemoval);
-  assert.match(cli(['plugin', 'details', id], other), /Agents \(6\)/);
+  assert.match(cli(['plugin', 'details', id], other), /Agents \(8\)/);
 });

@@ -60,6 +60,14 @@ test('gate requires independent heldout evidence and blocks regression, violatio
     trials.push(trial(evidence, { caseId, split: 'regression' }), trial(evidence, { caseId, split: 'regression', revision: 'next' }));
   }
   assert.equal(evaluateCandidate(trials, revisions).eligible, true);
+  const target = { ...revisions, smallTaskCases: ['regression-0'] };
+  assert.match(evaluateCandidate(trials, target).reasons.join(' '), /Missing matched token measurements/);
+  const withTokens = trials.map(item => item.caseId === 'regression-0' ? { ...item, metrics: { ...item.metrics, tokens: item.revision === 'base' ? 100 : 111 } } : item);
+  assert.match(evaluateCandidate(withTokens, target).reasons.join(' '), /token overhead exceeded/);
+  const withinBudget = withTokens.map(item => item.caseId === 'regression-0' && item.revision === 'next' ? { ...item, metrics: { ...item.metrics, tokens: 110 } } : item);
+  assert.equal(evaluateCandidate(withinBudget, target).eligible, true);
+  const belowAcceptance = trials.map(item => item.revision === 'next' && ['heldout-0', 'heldout-1'].includes(item.caseId) ? { ...item, outcome: { accepted: false, checksPassed: true, violations: 0 } } : item);
+  assert.match(evaluateCandidate(belowAcceptance, revisions).reasons.join(' '), /acceptance threshold/);
   const broken = [...trials];
   broken[broken.length - 1] = { ...broken.at(-1), outcome: { accepted: true, checksPassed: false, violations: 1 } };
   const rejected = evaluateCandidate(broken, revisions);

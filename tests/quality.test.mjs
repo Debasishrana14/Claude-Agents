@@ -24,7 +24,7 @@ for (const item of cases) test(`quality acceptance checks reject seeded ${item.i
 test('comparison starts unrun, alternates paired order, and keeps answers outside workspaces', t => {
   const base = fixture(t), output = path.join(base, 'comparison');
   const result = prepareQuality({ baseline: ROOT, candidate: ROOT, output, model: 'opus[1m]', repeats: 2 });
-  assert.equal(result.trials, 12);
+  assert.equal(result.trials, cases.length * 4);
   assert.equal(summarizeQuality(path.join(output, 'manifest.json')).decision, 'insufficient-evidence');
   const manifest = readJSON(path.join(output, 'manifest.json'));
   assert.equal(manifest.trials[0].condition, 'baseline');
@@ -46,9 +46,12 @@ test('candidate regression holds rollout; missing trials cannot make a passing r
   const baseline = manifest.trials.find(t => t.condition === 'baseline' && t.case === candidate.case);
   baseline.observations.checks = { passed: true };
   candidate.observations.checks = { passed: false };
+  baseline.observations.tokens = 100;
+  candidate.observations.tokens = 110;
   writeJSON(file, manifest);
   assert.equal(summarizeQuality(file).decision, 'hold');
   assert.deepEqual(summarizeQuality(file).regressions, [candidate.id]);
+  assert.deepEqual(summarizeQuality(file).byCase.find(item => item.case === candidate.case).metrics.tokens, { pairs: 1, baseline: 100, candidate: 110, changePercent: 10 });
   manifest.trials.pop(); writeJSON(file, manifest);
   assert.throws(() => summarizeQuality(file), /trial matrix/);
 });

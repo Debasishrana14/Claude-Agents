@@ -16,6 +16,20 @@ function fixture(t) {
   return { home, workspace, other };
 }
 
+test('context prioritizes relevant inferred lessons and keeps explicit preferences', t => {
+  const { home, workspace } = fixture(t);
+  recordFeedback(home, workspace, { lesson: 'Use concise progress updates.' });
+  recordFeedback(home, workspace, { lesson: 'Database migration requires rollback verification.', source: 'attributed-user' });
+  recordFeedback(home, workspace, { lesson: 'Check image rendering dimensions.', source: 'attributed-user' });
+  recordFeedback(home, workspace, { lesson: 'Database migration requires rollback verification.' });
+  const context = learningContext(home, workspace, 'Implement database migration rollback');
+  assert.match(context, /concise progress updates/);
+  assert.equal(context.match(/Database migration requires rollback verification/g).length, 1);
+  assert.doesNotMatch(context, /image rendering/);
+  for (let i = 0; i < 20; i++) recordFeedback(home, workspace, { lesson: `${i} ${'preference '.repeat(50)}` });
+  assert.ok(learningContext(home, workspace).length < 3500);
+});
+
 test('explicit corrections persist with scope, deduplicate, revoke and forget', t => {
   const { home, workspace, other } = fixture(t);
   const local = recordFeedback(home, workspace, { lesson: 'Use PowerShell for project scripts.' });
