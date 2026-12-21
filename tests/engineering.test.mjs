@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, assets, digest, loadPolicy, readJSON, route, writeJSON } from '../lib/core.mjs';
-import { projectContext, projectContract } from '../lib/project.mjs';
+import { projectContext, projectContract, impactContext } from '../lib/project.mjs';
+import { runQualityGate } from '../lib/quality-gate.mjs';
+import { validateFileAccess } from '../lib/hook-policy.mjs';
 import { install, rollback } from '../lib/install.mjs';
 import { beginTask, checkpoint, completeTask, defineTask, fingerprint, getTask, handleHook, runCheck } from '../lib/runtime.mjs';
 
@@ -19,6 +21,33 @@ function fixture(t) {
   return { base, workspace, home };
 }
 const hookInput = (cwd, hook_event_name, extra = {}) => ({ cwd, session_id: 'engineering-session', hook_event_name, ...extra });
+
+test('operator quality gate excludes unapproved environment variables and fails on changed source or failed checks', t => {
+  const { base, workspace } = fixture(t);
+  const file = path.join(base, 'gate.json');
+  const writePolicy = checks => writeJSON(file, { schemaVersion: 1, environment: [], checks: checks.map(([label, script]) => ({ label, argv: [process.execPath, '-e', script], timeoutSeconds: 5 })) });
+  process.env.HARNESS_GATE_TEST_VALUE = 'private';
+  t.after(() => delete process.env.HARNESS_GATE_TEST_VALUE);
+  writePolicy([['env', 'process.exit(process.env.HARNESS_GATE_TEST_VALUE ? 1 : 0)'], ['failure', 'process.exit(7)']]);
+  const failed = runQualityGate(workspace, file);
+  assert.equal(failed.passed, false);
+  assert.deepEqual(failed.checks.map(check => check.passed), [true, false]);
+  writePolicy([['mutation', "require('fs').writeFileSync('source.txt','unexpected')"], ['later', 'process.exit(0)']]);
+  const mutated = runQualityGate(workspace, file);
+  assert.equal(mutated.passed, false);
+  assert.equal(mutated.checks.length, 1);
+  assert.equal(mutated.checks[0].unchanged, false);
+  fs.copyFileSync(file, path.join(workspace, 'gate.json'));
+  assert.throws(() => runQualityGate(workspace, path.join(workspace, 'gate.json')), /outside/);
+});
+
+test('direct file access blocks common credential directories and files', t => {
+  const { workspace, home } = fixture(t);
+  for (const name of ['.aws/credentials', '.ssh/config', '.gnupg/trustdb.gpg', '.netrc']) {
+    const input = hookInput(workspace, 'PreToolUse', { tool_name: 'Read', tool_input: { file_path: name } });
+    assert.match(validateFileAccess(input, home, policy), /Secret-file/);
+  }
+});
 
 test('required checks need bound commands, including legacy saved contracts', t => {
   const { workspace, home } = fixture(t);
@@ -94,6 +123,39 @@ test('project discovery is read-only and exposes explicit validation commands', 
   assert.deepEqual(context.package.scripts, { test: 'node forbidden-side-effect.mjs' });
   assert.equal(context.contract.checks[0].label, 'unit');
   assert.deepEqual(fs.readdirSync(workspace), before);
+});
+
+test('project discovery identifies nested native build files without running them', t => {
+  const { workspace } = fixture(t);
+  assert.equal(spawnSync('git', ['init'], { cwd: workspace, windowsHide: true }).status, 0);
+  fs.mkdirSync(path.join(workspace, 'src'));
+  fs.writeFileSync(path.join(workspace, 'App.sln'), 'solution');
+  fs.writeFileSync(path.join(workspace, 'src', 'App.vcxproj'), '<Project/>');
+  fs.writeFileSync(path.join(workspace, 'Directory.Build.props'), '<Project/>');
+  fs.writeFileSync(path.join(workspace, '.gitignore'), 'ignored.sln\n');
+  fs.writeFileSync(path.join(workspace, 'ignored.sln'), 'ignored');
+  assert.deepEqual(projectContext(workspace).build.files, ['App.sln', 'Directory.Build.props', 'src/App.vcxproj']);
+  fs.writeFileSync(path.join(workspace, 'src', 'Caller.cpp'), 'CalculateValue();');
+  fs.writeFileSync(path.join(workspace, '.env'), 'CalculateValue=secret');
+  assert.deepEqual(impactContext(workspace, 'CalculateValue').files, ['src/Caller.cpp']);
+});
+
+test('project-bound protected verification inputs cannot be silently changed or redefined', t => {
+  const { workspace, home } = fixture(t);
+  const protectedFile = path.join(workspace, 'reference.txt');
+  const argv = [process.execPath, '-e', '0'];
+  fs.writeFileSync(protectedFile, 'expected');
+  writeJSON(path.join(workspace, '.harness.json'), { schemaVersion: 1, criteria: ['Behavior'], checks: [{ label: 'unit', argv }], inputs: ['reference.txt'], protectedInputs: ['reference.txt'] });
+  const task = beginTask(home, workspace, 'Protected test baseline');
+  defineTask(home, task.id, ['Behavior'], ['unit'], { unit: argv }, true);
+  assert.equal(runCheck(home, task.id, argv, policy, 'unit').check.passed, true);
+  fs.writeFileSync(protectedFile, 'weakened');
+  assert.throws(() => runCheck(home, task.id, argv, policy, 'unit'), /Protected project/);
+  assert.throws(() => defineTask(home, task.id, ['Behavior'], ['unit'], { unit: argv }, true), /Protected project/);
+  assert.throws(() => completeTask(home, task.id, 'Done', undefined, 'Reviewed'), /Protected project/);
+  fs.writeFileSync(protectedFile, 'expected');
+  assert.throws(() => defineTask(home, task.id, ['Behavior'], ['unit'], { unit: argv }), /retain its project contract/);
+  assert.equal(completeTask(home, task.id, 'Done', undefined, 'Reviewed').outcome.validation, 'passed');
 });
 
 test('project contracts reject malformed and duplicate check definitions', t => {

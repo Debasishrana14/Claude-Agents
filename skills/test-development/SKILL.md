@@ -11,6 +11,8 @@ For a behavioral repair, reproduce the failure before changing production code w
 
 Cover meaningful boundaries, invalid input, repeated or interrupted operations, concurrent behavior and existing consumers when those apply. Keep expected results independent of the implementation algorithm and use project-appropriate data and tolerances. Control clocks, randomness, process state and external services where relevant. Test failure paths and cleanup as well as successful return values.
 
+For risky changes to legacy behavior, capture representative existing outcomes before editing. Use reviewed fixtures, numerical tolerances, persisted file or database formats and relevant downstream behavior. Separate the intended correction from cases that must continue working. Where the project declares protected verification inputs, import them with `task define --from-project` before implementation. A local receipt does not substitute for independent CI checks of critical behavior.
+
 Run the focused tests with native permissions and inspect the actual exit status and failure output. Escalate to integration or broader checks when the changed contract warrants it. A test that passes both broken and repaired behavior needs a stronger assertion. Record any unavailable dependency or verification limitation.
 
 Return test files and criteria covered, reproduction evidence, commands and outcomes, and gaps. For manual acceptance or ticket-ready cases, use `verify-change` instead.

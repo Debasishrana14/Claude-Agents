@@ -154,7 +154,8 @@ For a substantial task, define required commands before recording checks. Prefer
   "schemaVersion": 1,
   "criteria": ["Describe the observable behavior"],
   "checks": [{ "label": "unit", "argv": ["node", "--test", "tests/unit.test.mjs"] }],
-  "inputs": ["config/local-runtime.json"]
+  "inputs": ["config/local-runtime.json", "tests/fixtures/reference.json"],
+  "protectedInputs": ["tests/fixtures/reference.json"]
 }
 ```
 
@@ -163,6 +164,30 @@ These are literal relative file paths, not directories or globs. Missing files
 are fingerprinted as missing; adding, changing, or deleting them invalidates old
 results. No file contents are written to task evidence. Environment variables,
 external dependencies and undeclared ignored files remain outside this coverage.
+
+Use `protectedInputs` for reviewed reference fixtures or verification files whose
+bytes must stay fixed during an implementation task. Each entry must be an
+existing file also listed in `inputs`. Importing the contract with `--from-project`
+records hashes of those files and the contract itself. Changes block further
+checks, redefinition and completion of that task. For an intentional change,
+review the new baseline and start a new task. Ordinary test files can still be
+updated when needed. Local hashes detect changes at verification time; protected
+CI and operator-controlled storage are required for independent enforcement.
+
+`project-context` also lists Git-visible solution, project, and build configuration
+files, including nested Visual Studio and MSBuild files. The list is capped at
+100 and reports truncation. Outside a Git checkout, discovery is root-only.
+Host platform and architecture are informational; inspect the discovered files
+and configured check commands to establish the actual target and SDK.
+
+`impact-context --symbol NAME` lists Git-visible files containing a literal
+reference. Use these as exploration candidates alongside compiler or language
+server analysis. The output is bounded and omits recognized credential paths.
+
+For a protected verification runner, invoke `quality-gate --policy FILE` with a
+policy outside the candidate checkout. See [operations](operations.md) for the
+policy format and trust boundary. The command returns a nonzero exit code on
+failed checks and emits a metadata-only evidence report.
 
 Without a project contract, `task define` accepts `--criteria TEXT`,
 `--required-checks unit` and `--check-commands JSON`, where JSON maps each label

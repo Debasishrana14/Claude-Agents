@@ -1,0 +1,18 @@
+rules:
+  - id: browser-dynamic-code-execution
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Review dynamic JavaScript execution and use a restricted parser where possible.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: angular-sanitizer-bypass
+    languages: [typescript]
+    severity: WARNING
+    message: Review the origin, validation and trust boundary of this sanitizer bypass.
+    pattern-either:
+      - pattern: $SANITIZER.bypassSecurityTrustHtml(...)
+      - pattern: $SANITIZER.bypassSecurityTrustScript(...)
+      - pattern: $SANITIZER.bypassSecurityTrustUrl(...)
+      - pattern: $SANITIZER.bypassSecurityTrustResourceUrl(...)
+      - pattern: $SANITIZER.bypassSecurityTrustStyle(...)

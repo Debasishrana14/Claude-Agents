@@ -5,14 +5,15 @@ import path from 'node:path';
 import { ROOT, assets, configHome, digest, loadPolicy, readJSON } from '../lib/core.mjs';
 import { doctor, install, rollback, uninstall } from '../lib/install.mjs';
 import { commitContext } from '../lib/git-context.mjs';
-import { projectContext, projectContract, registerProject, registeredProjects, resolveProject } from '../lib/project.mjs';
+import { projectContext, projectContract, impactContext, registerProject, registeredProjects, resolveProject } from '../lib/project.mjs';
 import { Jobs, executionStatus } from '../lib/jobs.mjs';
 import { validatePlugin } from '../lib/plugin.mjs';
-import { exportRelease } from '../lib/release.mjs';
-import { beginTask, checkpoint, completeTask, defineTask, getTask, listTasks, runCheck, status } from '../lib/runtime.mjs';
+import { exportRelease, verifyRelease } from '../lib/release.mjs';
+import { auditReport, beginTask, checkpoint, completeTask, defineTask, getTask, listTasks, runCheck, status } from '../lib/runtime.mjs';
 import { recordFeedback, promoteLesson, revokeLesson, listLessons, forgetLesson } from '../lib/learning.mjs';
 import { createPlan, listPlans, getPlan, readyTasks, claimTask, attachAgent, finishTask, recoverTasks, cancelTask } from '../lib/scheduler.mjs';
 import { recordTrial, listTrials, compareTrials, evaluateCandidate } from '../lib/evaluation.mjs';
+import { runQualityGate } from '../lib/quality-gate.mjs';
 
 const args = process.argv.slice(2);
 function option(name, fallback) {
@@ -61,14 +62,16 @@ try {
   let result;
   if (command === 'validate') result = validate();
   else if (command === 'export') { validate(); result = exportRelease(ROOT, option('--output')); }
+  else if (command === 'verify-release') result = verifyRelease(option('--directory'), option('--manifest-sha256'));
   else if (command === 'install') { validate(); result = install(ROOT, home, { delegation: option('--delegation'), model: option('--model'), preserveGuidance: args.includes('--preserve-guidance') }); }
   else if (command === 'rollback') result = rollback(home);
   else if (command === 'uninstall') result = uninstall(home);
   else if (command === 'doctor') { result = doctor(ROOT, home); if (result.some(x => x.level === 'fail')) process.exitCode = 1; }
   else if (command === 'status') result = status(home, workspace);
+  else if (command === 'audit-report') result = auditReport(home, workspace);
   else if (command === 'learning') {
     const action = args.shift();
-    if (action === 'record') result = recordFeedback(home, workspace, { lesson: option('--lesson'), scope: option('--scope', 'project'), source: option('--source', 'attributed-user'), taskId: option('--task') });
+    if (action === 'record') result = recordFeedback(home, workspace, { lesson: option('--lesson'), scope: option('--scope', 'project'), source: option('--source', 'attributed-user'), taskId: option('--task'), expiresAt: option('--expires') });
     else if (action === 'list') result = listLessons(home, workspace, { includeInactive: args.includes('--all') });
     else if (action === 'promote') result = promoteLesson(home, workspace, args[0], { taskId: option('--task') });
     else if (action === 'revoke') result = revokeLesson(home, workspace, args[0]);
@@ -109,6 +112,11 @@ try {
   }
   else if (command === 'commit-context') result = commitContext(workspace);
   else if (command === 'project-context') result = projectContext(workspace);
+  else if (command === 'impact-context') result = impactContext(workspace, option('--symbol'));
+  else if (command === 'quality-gate') {
+    result = runQualityGate(workspace, option('--policy'), { includeOutput: args.includes('--show-output') });
+    if (!result.passed) process.exitCode = 1;
+  }
   else if (command === 'execution-status') result = executionStatus(home);
   else if (command === 'operations-status') {
     const jobs = new Jobs(home).list(), counts = Object.create(null);
@@ -152,7 +160,7 @@ try {
       const project = fromProject ? projectContract(getTask(home, args[0]).workspace) : null;
       if (fromProject && !project.file) throw new Error('No .harness.json (or legacy .eva-harness.json) in the saved task workspace');
       if (project && Object.keys(commands).length) throw new Error('Choose --from-project or --check-commands');
-      result = defineTask(home, args[0], project ? [...project.criteria, ...(criteria ? [criteria] : [])] : criteria ? [criteria] : [], project ? project.checks.map(x => x.label) : labels.split(',').filter(Boolean), project ? Object.fromEntries(project.checks.map(x => [x.label, x.argv])) : commands);
+      result = defineTask(home, args[0], project ? [...project.criteria, ...(criteria ? [criteria] : [])] : criteria ? [criteria] : [], project ? project.checks.map(x => x.label) : labels.split(',').filter(Boolean), project ? Object.fromEntries(project.checks.map(x => [x.label, x.argv])) : commands, fromProject);
     }
     else if (['help', '--help', '-h', undefined].includes(action)) result = { actions: ['begin --title TEXT [--mode MODE]', 'list', 'show ID', 'define ID --criteria TEXT --required-checks label,label --check-commands JSON | --from-project', 'checkpoint ID --note TEXT [--status running|paused|blocked|cancelled]', 'check ID [--label NAME] -- executable arguments', 'complete ID --summary TEXT [--skip-reason TEXT] [--acceptance-note TEXT]'] };
     else if (action === 'checkpoint') { const status = option('--status', 'running'); const note = option('--note'); result = checkpoint(home, args[0], note, status, session); }
@@ -166,9 +174,9 @@ try {
     else throw new Error('Unknown task action');
   } else if (command === 'help') result = {
     usage: 'node tools/harness.mjs COMMAND [--home CLAUDE_CONFIG_DIR] [--workspace PROJECT]',
-    distribution: 'export --output PATH prepares an allowlisted public folder without Git history; use source checkout, not an installed runtime release',
+    distribution: 'export --output PATH prepares an allowlisted public folder without Git history; verify-release --directory PATH [--manifest-sha256 DIGEST] checks the exported artifact',
     enterprise: ['learning record|list|promote|revoke|forget', 'plan create|list|show|ready|claim|attach|finish|recover|cancel', 'evaluation record|list|compare|gate|revision|promote'],
-    commands: ['operations-status', 'execution-status', 'projects list | projects add ALIAS --path CHECKOUT', 'jobs submit --image sha256:ID -- executable arguments', 'jobs start|status|show|cancel|logs|remove ID', 'jobs list', 'validate', 'install [--delegation automatic|manual|read-only] [--model sonnet|opus|haiku]', 'doctor', 'status', 'project-context [--workspace PROJECT]', 'commit-context [--workspace REPOSITORY]', 'rollback', 'uninstall (legacy installation; all recorded upgrades)', 'task begin --title TEXT [--mode MODE]', 'task list', 'task show ID', 'task define ID --criteria TEXT --required-checks label,label --check-commands JSON | --from-project', 'task checkpoint ID --note TEXT [--status running|paused|blocked|cancelled]', 'task check ID [--label NAME] -- executable arguments', 'task complete ID --summary TEXT [--skip-reason TEXT] [--acceptance-note TEXT]']
+    commands: ['operations-status', 'execution-status', 'projects list | projects add ALIAS --path CHECKOUT', 'jobs submit --image sha256:ID -- executable arguments', 'jobs start|status|show|cancel|logs|remove ID', 'jobs list', 'validate', 'install [--delegation automatic|manual|read-only] [--model sonnet|opus|haiku]', 'doctor', 'status', 'audit-report', 'project-context [--workspace PROJECT]', 'impact-context --symbol NAME', 'quality-gate --policy FILE', 'commit-context [--workspace REPOSITORY]', 'rollback', 'uninstall (legacy installation; all recorded upgrades)', 'task begin --title TEXT [--mode MODE]', 'task list', 'task show ID', 'task define ID --criteria TEXT --required-checks label,label --check-commands JSON | --from-project', 'task checkpoint ID --note TEXT [--status running|paused|blocked|cancelled]', 'task check ID [--label NAME] -- executable arguments', 'task complete ID --summary TEXT [--skip-reason TEXT] [--acceptance-note TEXT]']
   };
   else throw new Error(`Unknown command: ${command}`);
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

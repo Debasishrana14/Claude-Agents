@@ -44,6 +44,13 @@ The MIT license is included automatically. These checks do not scan arbitrary
 document contents for secrets; human review and the remaining release gates
 still apply. Never publish the ignored `.local/` archive or ambient checkout.
 
+The export also returns `manifestSha256`. Record this digest in an independently
+protected release record and run the trusted harness command `verify-release
+--directory EXPORT --manifest-sha256 DIGEST` before installation or distribution.
+It checks the exact file inventory and content hashes. The digest provides an
+integrity comparison to an approved value; artifact signing and signing-key
+management belong to the release infrastructure.
+
 ## Release gate
 
 Before labeling a build ready for external beta users:

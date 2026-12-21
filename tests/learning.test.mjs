@@ -47,6 +47,20 @@ test('explicit corrections persist with scope, deduplicate, revoke and forget', 
   assert.equal(listLessons(home, other)[0].id, global.id);
 });
 
+test('time-limited lessons retain their history but stop entering context after expiry', t => {
+  const { home, workspace } = fixture(t);
+  const expiresAt = new Date(Date.now() + 60000).toISOString();
+  const lesson = recordFeedback(home, workspace, { lesson: 'Temporary build workaround', expiresAt });
+  assert.equal(lesson.expiresAt, expiresAt);
+  assert.match(learningContext(home, workspace), /Temporary build workaround/);
+  const file = path.join(home, 'eva-harness', 'state', 'learning', 'lessons.json');
+  const store = JSON.parse(fs.readFileSync(file, 'utf8'));
+  store.lessons[0].expiresAt = '2000-01-01T00:00:00.000Z';
+  fs.writeFileSync(file, JSON.stringify(store));
+  assert.equal(learningContext(home, workspace), '');
+  assert.equal(listLessons(home, workspace, { includeInactive: true }).length, 1);
+});
+
 test('self-generated lesson is withheld until a task records failure and successful recovery', t => {
   const { home, workspace, other } = fixture(t);
   const task = beginTask(home, workspace, 'Fix a failing check');

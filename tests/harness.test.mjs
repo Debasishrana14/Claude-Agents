@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { ROOT, loadPolicy, readJSON, route, writeJSON, lock } from '../lib/core.mjs';
 import { doctor, install, rollback } from '../lib/install.mjs';
-import { beginTask, checkpoint, completeTask, fingerprint, handleHook, prune, runCheck, status } from '../lib/runtime.mjs';
+import { auditReport, beginTask, checkpoint, completeTask, fingerprint, handleHook, prune, runCheck, status } from '../lib/runtime.mjs';
 
 function fixture(t) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'eva harness test '));
@@ -302,6 +302,8 @@ test('event caps and retention bound local session logs', t => {
   writeJSON(path.join(boundedRoot, 'harness.config.json'), { ...policy, maxEventsPerSession: 2 });
   for (let i = 0; i < 4; i++) handleHook(boundedRoot, home, input(workspace, 'PostToolUse', { tool_name: 'Read' }));
   assert.equal(status(home, workspace).recentEvents.length, 2);
+  assert.equal(auditReport(home, workspace).truncatedSessions, 1);
+  assert.equal(auditReport(home, workspace).eventCounts.PostToolUse, 2);
   const directory = path.join(home, 'eva-harness/state/sessions');
   const log = path.join(directory, fs.readdirSync(directory).find(x => x.endsWith('.jsonl')));
   const past = new Date(Date.now() - 40 * 86400000); fs.utimesSync(log, past, past);

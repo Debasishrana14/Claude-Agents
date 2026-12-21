@@ -1,5 +1,60 @@
 # Local execution and deployment
 
+## Operator-controlled quality gates
+
+Run `node /trusted/harness/tools/harness.mjs --workspace CHECKOUT quality-gate --policy POLICY.json`
+from a separately administered CI or Windows test runner. Store the runtime,
+policy, evaluator scripts and resulting JSON evidence outside candidate control.
+Use an absolute executable path in each policy check, with a distinct label and
+timeout. For example, replace the following illustrative paths with reviewed
+tools on the runner:
+
+```json
+{
+  "schemaVersion": 1,
+  "environment": ["PATH", "SystemRoot", "TEMP", "TMP"],
+  "checks": [
+    { "label": "build", "argv": ["/trusted/tools/node", "/trusted/checks/build.mjs"], "timeoutSeconds": 300 },
+    { "label": "security", "argv": ["/trusted/tools/node", "/trusted/checks/security.mjs"], "timeoutSeconds": 120 },
+    { "label": "regression", "argv": ["/trusted/tools/node", "/trusted/checks/regression.mjs"], "timeoutSeconds": 300 }
+  ]
+}
+```
+
+The check process receives only allowlisted environment variables. Commands run
+with the candidate checkout as their working directory. Evidence includes source
+and policy hashes, exit codes, durations and hashes of bounded output streams.
+Use `--show-output` for local troubleshooting when the check output is suitable
+for the operator to see; this adds the captured streams to the JSON report.
+The runner rejects a changed source fingerprint or policy and fails if any check
+fails. Configure actual project build, compiler/static analysis, secret and
+dependency scanning, architecture, characterization, and application smoke
+checks according to the project. Keep test fixtures and expected results under
+operator control. Generated outputs should be outside Git-visible source or in
+appropriately ignored build directories.
+
+For native Windows GUI workloads, provision an isolated interactive Windows VM,
+restricted account, pinned toolchain, disposable data and application-specific
+automation scripts. The same quality gate can invoke those scripts. UI automation
+must confirm observed states and clean up launched applications; build success
+alone is insufficient. Linux Docker jobs cover compatible headless workloads.
+Use OS-level process and network containment for untrusted executables, including
+descendant processes. The local command timeout and environment allowlist do not
+create that boundary. Configure the CI merge policy and evidence retention with
+administrator-owned settings, and test both an intentionally failing change and
+an attempted modification of the evaluator before trusting the deployment.
+
+Time-limited lessons can be recorded with `learning record --expires ISO_TIMESTAMP`.
+Expired lessons remain available through `learning list --all` for review but are
+excluded from normal context. Record reviewer duration, rework duration, reviewer
+corrections and escaped regressions in evaluation trial metrics when observed.
+
+`audit-report` emits a workspace-scoped metadata summary containing session and
+event counts, tool denials, failures and observed log truncation. It omits task
+notes and tool inputs. Export it through the operator-controlled collection path
+when needed; native telemetry and protected backend retention remain necessary
+for enterprise audit.
+
 For v2 plugin installation and per-clone activation, use [team setup](team-setup.md).
 The CLI below is optional operations tooling. Its historical `eva-harness` storage
 names are retained for compatibility; they do not select business knowledge.
@@ -137,3 +192,46 @@ Official interfaces:
 [container run](https://docs.docker.com/reference/cli/docker/container/run/),
 [Claude managed settings](https://code.claude.com/docs/en/managed-settings), and
 [Claude monitoring](https://code.claude.com/docs/en/monitoring-usage).
+
+## Security verification in an operator quality gate
+
+Install Gitleaks and OSV-Scanner outside the candidate checkout. Verify release
+digests against the upstream release metadata before execution. Use an operator
+policy with absolute executable paths and bounded timeouts, adding checks such
+as these argument lists after the executable:
+
+- `git --pre-commit --redact=100 --no-banner .` for unstaged changes.
+- `git --staged --redact=100 --no-banner .` for staged changes.
+- `scan source --offline --lockfile package-lock.json` for npm dependencies.
+
+For committed changes on a review runner, use Gitleaks with `--log-opts` set to
+the trusted base-to-candidate commit range. Keep scanner rules and ignore files
+under operator control. Refresh the OSV offline database separately using
+`--offline --download-offline-databases`, and allowlist
+`OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY` when using a custom cache directory.
+Record the database refresh date and retain redacted findings in restricted
+storage. Nonzero scanner exits must fail the gate. A clean diff scan covers
+only the scanned changes. Use an additional baseline scan when onboarding.
+
+For JavaScript and Angular projects, the starter rules in
+`deploy/browser-security-rules.yml` cover dynamic code execution and sanitizer
+bypasses. Copy reviewed rules into the protected operator directory and use
+`semgrep scan --config ABSOLUTE_RULE_FILE --metrics=off --disable-version-check --error --strict --timeout 20 src projects`.
+Review each finding in context. Extend the rule set for the actual project
+threat model; these focused rules provide only partial static-analysis coverage.
+
+The harness CI workflow includes a separate secret scan on push and pull
+request, with a checksum-pinned Linux Gitleaks executable and runner-generated
+default rules. Configure the corresponding required status check in the hosting
+organization and protect workflow changes through authorized review. For an
+independent gate, invoke the reviewed harness and policy from a separate trusted
+runner and retain the source/policy hashes and gate report in protected storage.
+
+For browser applications, include the existing Playwright or equivalent test
+suite in the policy, with a loopback-only test server and synthetic fixtures.
+Collect pass, fail and skip counts and retain failed traces privately. Run
+authenticated workflows against approved non-production fixtures. Keep visual
+baselines under review and never update snapshots automatically to clear a gate.
+
+See [Gitleaks](https://github.com/gitleaks/gitleaks) and
+[OSV offline scanning](https://google.github.io/osv-scanner/usage/offline-mode/).

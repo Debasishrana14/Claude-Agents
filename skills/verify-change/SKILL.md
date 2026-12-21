@@ -16,4 +16,6 @@ and blockers when the request is verification only.
 
 Report current acceptance evidence, actual checks and remaining gaps. If automated tests need to be authored, use the test-development skill for that work.
 
+For desktop or native applications, inspect `project-context` and the affected build configuration. Use existing project-approved launch and automation commands when available. Verify relevant user flows, save/reopen behavior, resource cleanup, compatibility and error recovery using disposable test data. Capture actual observations or test artifacts; a successful build alone does not establish UI behavior. Use a controlled Windows test environment when the application requires native Windows.
+
 For manual cases or ticket-ready QA drafting, read [references/manual-qa.md](references/manual-qa.md) in this skill directory and follow its procedure. Manual test execution and drafting are distinct activities; identify the observed result or mark cases as Not run.

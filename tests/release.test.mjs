@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, digest, readJSON, writeJSON } from '../lib/core.mjs';
-import { exportRelease, releaseFiles } from '../lib/release.mjs';
+import { exportRelease, releaseFiles, verifyRelease } from '../lib/release.mjs';
 
 function fixture(t) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'public harness export '));
@@ -28,6 +28,8 @@ test('public export has exact reviewed files, MIT license and hashes, without am
   fs.writeFileSync(path.join(source, 'unreviewed.md'), 'UNREVIEWED_SENTINEL');
   const output = path.join(base, 'public package');
   const result = exportRelease(source, output);
+  assert.equal(verifyRelease(output, result.manifestSha256).approvedDigestMatched, true);
+  assert.throws(() => verifyRelease(output, '0'.repeat(64)), /approved digest/);
   assert.equal(result.includesGitHistory, false);
   assert.deepEqual(result.preparationBlockers, []);
   for (const file of ['.local', '.git', 'business', 'business-packs', 'unreviewed.md']) assert.equal(fs.existsSync(path.join(output, file)), false);
@@ -38,6 +40,8 @@ test('public export has exact reviewed files, MIT license and hashes, without am
   const check = spawnSync(process.execPath, [path.join(output, 'tools/harness.mjs'), 'validate'], { encoding: 'utf8', windowsHide: true });
   assert.equal(check.status, 0, check.stderr);
   assert.equal(JSON.parse(check.stdout).plugin.name, 'engineering');
+  fs.appendFileSync(path.join(output, 'README.md'), 'tampered');
+  assert.throws(() => verifyRelease(output, result.manifestSha256), /changed release file/);
 });
 
 test('export rejects privacy paths with case variants and traversal before reading them', t => {
