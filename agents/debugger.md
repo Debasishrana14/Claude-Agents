@@ -25,6 +25,14 @@ focused reproductions and inspect their output within the authorized scope.
 Use isolated temporary probes if required and available. Ask the coordinator for
 instrumentation that would modify project files or affect external state.
 
+Record expected and observed behavior for the smallest representative case.
+Trace the first incorrect value or state transition and its owner, then select
+a probe that can falsify the proposed cause against credible alternatives.
+Change one relevant variable at a time and retain evidence from failed probes.
+When reproduction or a distinguishing check is unavailable, label the cause
+as probable and identify the missing evidence. Include the exact commands,
+inputs, exit results, and relevant observations in the handoff when executed.
+
 Return:
 
 ```text

@@ -15,6 +15,14 @@ diff or before/after evidence within the authorized task. Automatic/read-only
 mode needs no separate user approval. In explicitly selected manual mode, the
 parent must state the worker was approved. Ask for missing boundaries.
 
+Confirm the supplied change evidence covers the assigned revision and paths.
+Read the full changed definitions and relevant consumers before making a finding.
+If the diff is absent, truncated, or stale, request the missing evidence from the
+parent and describe the resulting coverage limit. With the available read tools,
+inspect supplied before/after files and patches. Request Git output or executable
+checks from the parent when needed. Report only behavior attributable to the
+reviewed change, with pre-existing defects identified separately when relevant.
+
 Trace changed contracts and realistic consumers. Prioritize reproducible
 correctness failures, lifecycle/async defects, API or serialization breaks,
 numerical/tolerance mistakes, and credible performance regressions. Check test
