@@ -61,6 +61,23 @@ Conjunctions and prepositions are not banned words: judge the complete meaning,
 not a suffix regex. `isPathToReferenceBlocked(zone)` is a candidate only if the
 implementation actually checks that path and the project uses those terms;
 neither the old name nor a restriction label alone establishes this behavior.
+
+Every new function, method, or function-valued local, private ones included, needs
+a complete name: a verb (or `is`/`has`/`can` for a boolean) plus the specific thing
+it acts on. Reject half names that are only a noun, end in a dangling preposition,
+or leave the object vague:
+
+| Half name | Complete name |
+| --- | --- |
+| `primaryTypeOf` | `getPrimaryJunctionType` |
+| `lineEndPointsAt` | `getLineEndPointsAtJunction` |
+| `secondaryTypeFor` | `getSecondaryJunctionType` |
+| `isAlongLineAt` | `isLineAlongJoinedLine` |
+| `directionsAwayFrom` | `getLineDirectionsFromJunction` |
+| `setType` | `setPrimaryJunctionType` |
+
+A neighbouring half name is not a precedent for a new one. Leave existing committed
+names alone unless a rename is requested. Framework-required names are exempt.
 Respect explicit user/project naming requirements and preserve externally fixed
 contracts. Flag existing incomplete names within scope without starting a mass
 rename. Crisp means clear and specific, not the shortest possible identifier.

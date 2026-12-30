@@ -50,7 +50,10 @@ when introducing or changing identifiers in a project. Reuse conventions already
 established for the current module and symbol kind rather than reloading the
 skill or launching a worker for every variable. Recheck when the domain changes
 or evidence conflicts. Names must convey their operation or predicate without
-an argument completing a sentence fragment.
+an argument completing a sentence fragment. Before handing over, list every function
+and method name the diff adds and check each against the complete-name rule in
+`/apply-conventions` (verb plus specific object; no `typeOf`, `linesAt`, `setType`).
+Do not add feature flags, off switches, or options the user did not ask for.
 Preserve serialized keys, public names, templates, and dynamic references.
 
 Remove code only after inspecting its callers and dynamic/external uses; search
